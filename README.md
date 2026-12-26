@@ -69,6 +69,7 @@ Source principale : dataset Kaggle *International football results from 1872 to 
 * **dbt-core** `1.12.6` et adaptateur **dbt-duckdb** `1.11.1`
 * **DuckDB** `2.0.0` (base locale `dev.duckdb`)
 * **Metabase** (préparé via requêtes SQL et guide de connexion dans [`docs/METABASE_DASHBOARD.md`](docs/METABASE_DASHBOARD.md))
+* **Support de soutenance** : [`docs/SOUTENANCE.md`](docs/SOUTENANCE.md) (architecture, KPIs, difficultés, limites et scénario de démo)
 
 ---
 
