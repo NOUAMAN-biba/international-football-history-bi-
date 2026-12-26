@@ -1,0 +1,351 @@
+version: 2
+
+models:
+  - name: int_matches_base
+    description: "Matchs dédoublonnés par numérotation d'occurrence sans suppression de vrais matchs, avec clé déterministe match_id et clés étrangères préparées."
+    columns:
+      - name: match_id
+        description: "Clé technique MD5(match_date|home_team|away_team|match_occurrence_num)."
+        data_tests:
+          - unique
+          - not_null
+      - name: date_id
+        description: "Clé de date au format entier YYYYMMDD."
+        data_tests:
+          - not_null
+      - name: home_team_id
+        description: "Clé technique MD5 de l'équipe à domicile."
+        data_tests:
+          - not_null
+      - name: away_team_id
+        description: "Clé technique MD5 de l'équipe à l'extérieur."
+        data_tests:
+          - not_null
+      - name: tournament_id
+        description: "Clé technique MD5 du tournoi."
+        data_tests:
+          - not_null
+      - name: location_id
+        description: "Clé technique MD5 du lieu (city|country|is_neutral)."
+        data_tests:
+          - not_null
+      - name: match_date
+        description: "Date du match."
+      - name: home_team
+        description: "Nom de l'équipe à domicile."
+      - name: away_team
+        description: "Nom de l'équipe à l'extérieur."
+      - name: home_score
+        description: "Score de l'équipe à domicile."
+      - name: away_score
+        description: "Score de l'équipe à l'extérieur."
+      - name: tournament_name
+        description: "Nom du tournoi."
+      - name: city
+        description: "Ville du match."
+      - name: country
+        description: "Pays brut du match."
+      - name: is_neutral
+        description: "Indicateur booléen de terrain neutre."
+      - name: same_day_pair_count
+        description: "Nombre de matchs partageant le même triplet (match_date, home_team, away_team)."
+      - name: match_occurrence_num
+        description: "Numéro d'ordre lorsque deux matchs opposent les mêmes équipes le même jour (1974-02-17 Tahiti vs New Caledonia)."
+        data_tests:
+          - not_null
+      - name: is_same_day_duplicate_pair
+        description: "Indique si la paire (match_date, home_team, away_team) apparaît plus d'une fois."
+        data_tests:
+          - not_null
+
+  - name: int_goalscorers_by_match
+    description: "Statistiques des buteurs agrégées par match (pour KPI 06 buts tardifs +75', penalties et buts contre son camp)."
+    columns:
+      - name: match_date
+        description: "Date du match."
+        data_tests:
+          - not_null
+      - name: home_team
+        description: "Équipe à domicile."
+        data_tests:
+          - not_null
+      - name: away_team
+        description: "Équipe à l'extérieur."
+        data_tests:
+          - not_null
+      - name: recorded_goals_count
+        description: "Nombre total de buts enregistrés pour ce match dans goalscorers."
+        data_tests:
+          - not_null
+      - name: goals_with_known_minute_count
+        description: "Nombre de buts avec une minute non nulle."
+      - name: goals_missing_minute_count
+        description: "Nombre de buts sans minute connue ('NA' dans la source brute)."
+      - name: late_goals_after_75_count
+        description: "Nombre de buts inscrits après la 75e minute (goal_minute > 75)."
+        data_tests:
+          - not_null
+      - name: extra_time_goals_count
+        description: "Nombre de buts inscrits après la 90e minute (goal_minute > 90)."
+      - name: penalty_goals_count
+        description: "Nombre de buts inscrits sur penalty."
+      - name: own_goals_count
+        description: "Nombre de buts contre son camp."
+
+  - name: int_shootouts_matched
+    description: "Séances de tirs au but reliées aux matchs de résultats, avec traçabilité des anomalies (1 séance orpheline et 37 matchs non nuls)."
+    columns:
+      - name: match_date
+        description: "Date de la séance de tirs au but."
+        data_tests:
+          - not_null
+      - name: home_team
+        description: "Équipe désignée à domicile."
+        data_tests:
+          - not_null
+      - name: away_team
+        description: "Équipe désignée à l'extérieur."
+        data_tests:
+          - not_null
+      - name: shootout_winner
+        description: "Nom de l'équipe vainqueure de la séance."
+        data_tests:
+          - not_null
+      - name: shootout_winner_team_id
+        description: "Clé technique MD5 du vainqueur de la séance."
+      - name: first_shooter
+        description: "Première équipe à tirer (NULL si non renseigné)."
+      - name: match_id
+        description: "Clé du match apparié dans int_matches_base (NULL pour la séance non appariée du 2011-06-29)."
+      - name: home_score
+        description: "Score domicile issu du match apparié."
+      - name: away_score
+        description: "Score extérieur issu du match apparié."
+      - name: is_matched_to_result
+        description: "TRUE si la séance correspond à un match dans stg_results (FALSE pour Saare County vs Åland Islands du 2011-06-29)."
+        data_tests:
+          - not_null
+      - name: is_non_draw_result
+        description: "TRUE lorsque le match associé dans stg_results n'est pas un match nul (37 cas historiques)."
+        data_tests:
+          - not_null
+      - name: shootout_match_status
+        description: "Statut de jointure et de cohérence entre shootout et résultat."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['matched_draw_result', 'matched_non_draw_result', 'unmatched_in_results']
+
+  - name: int_matches_enriched
+    description: "Table intermédiaire centrale au grain 1 match, combinant résultats, tirs au but et statistiques de buteurs."
+    columns:
+      - name: match_id
+        description: "Clé primaire déterministe du match."
+        data_tests:
+          - unique
+          - not_null
+      - name: date_id
+        description: "Clé de date YYYYMMDD."
+        data_tests:
+          - not_null
+      - name: home_team_id
+        description: "Clé étrangère vers int_teams_prepared (domicile)."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('int_teams_prepared')
+                field: team_id
+      - name: away_team_id
+        description: "Clé étrangère vers int_teams_prepared (extérieur)."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('int_teams_prepared')
+                field: team_id
+      - name: tournament_id
+        description: "Clé étrangère vers int_tournaments_classified."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('int_tournaments_classified')
+                field: tournament_id
+      - name: location_id
+        description: "Clé étrangère vers int_locations_prepared."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('int_locations_prepared')
+                field: location_id
+      - name: match_date
+        description: "Date du match."
+      - name: match_year
+        description: "Année du match."
+      - name: match_decade
+        description: "Décennie du match."
+      - name: home_team
+        description: "Nom de l'équipe à domicile."
+      - name: away_team
+        description: "Nom de l'équipe à l'extérieur."
+      - name: home_score
+        description: "Buts à domicile."
+      - name: away_score
+        description: "Buts à l'extérieur."
+      - name: total_goals
+        description: "Total des buts du match."
+        data_tests:
+          - not_null
+      - name: goal_differential
+        description: "Écart home_score - away_score."
+        data_tests:
+          - not_null
+      - name: is_home_win
+        description: "TRUE si victoire à domicile."
+        data_tests:
+          - not_null
+      - name: is_away_win
+        description: "TRUE si victoire à l'extérieur."
+        data_tests:
+          - not_null
+      - name: is_draw
+        description: "TRUE si match nul."
+        data_tests:
+          - not_null
+      - name: tournament_name
+        description: "Nom du tournoi."
+      - name: city
+        description: "Ville hôte."
+      - name: country
+        description: "Pays hôte brut."
+      - name: is_neutral
+        description: "Indicateur de terrain neutre."
+      - name: same_day_pair_count
+        description: "Nombre de matchs même date/équipes."
+      - name: match_occurrence_num
+        description: "Numéro d'occurrence même date/équipes."
+      - name: is_same_day_duplicate_pair
+        description: "TRUE pour les 2 matchs du 1974-02-17."
+      - name: has_shootout
+        description: "TRUE si tirs au but appariés."
+        data_tests:
+          - not_null
+      - name: shootout_winner
+        description: "Nom du vainqueur aux tirs au but."
+      - name: shootout_winner_team_id
+        description: "Clé technique du vainqueur aux tirs au but."
+      - name: first_shooter
+        description: "Première équipe à tirer."
+      - name: is_shootout_on_non_draw
+        description: "TRUE pour les 37 tirs au but sur score non nul."
+      - name: shootout_match_status
+        description: "Statut d'appariement des tirs au but."
+      - name: is_goalscorers_documented
+        description: "TRUE si le match est couvert par goalscorers."
+        data_tests:
+          - not_null
+      - name: recorded_goals_count
+        description: "Buts enregistrés dans goalscorers pour ce match."
+      - name: goals_with_known_minute_count
+        description: "Buts avec minute connue pour ce match."
+      - name: goals_missing_minute_count
+        description: "Buts sans minute connue pour ce match."
+      - name: late_goals_after_75_count
+        description: "Buts inscrits après la 75e minute pour ce match."
+      - name: extra_time_goals_count
+        description: "Buts inscrits après la 90e minute pour ce match."
+      - name: penalty_goals_count
+        description: "Buts sur penalty pour ce match."
+      - name: own_goals_count
+        description: "Buts contre son camp pour ce match."
+
+  - name: int_tournaments_classified
+    description: "Classification des 225 tournois (Amical, Mondial, Régional et statut officiel) pour DIM_TOURNAMENT et KPI 03."
+    columns:
+      - name: tournament_id
+        description: "Clé primaire technique MD5 du tournoi."
+        data_tests:
+          - unique
+          - not_null
+      - name: tournament_name
+        description: "Nom du tournoi."
+        data_tests:
+          - unique
+          - not_null
+      - name: tournament_type
+        description: "Catégorie Amical, Mondial ou Régional."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['Amical', 'Mondial', 'Régional']
+      - name: is_official
+        description: "TRUE si tournoi officiel (non Friendly)."
+        data_tests:
+          - not_null
+      - name: is_friendly
+        description: "TRUE si Friendly."
+      - name: is_qualification
+        description: "TRUE si phase de qualification."
+      - name: matches_count
+        description: "Nombre de matchs dans ce tournoi."
+      - name: first_match_date
+        description: "Première date observée pour ce tournoi."
+      - name: last_match_date
+        description: "Dernière date observée pour ce tournoi."
+
+  - name: int_teams_prepared
+    description: "Référentiel des 337 sélections avec historique des anciens noms agrégés (confederation et continent en attente d'enrichissement externe)."
+    columns:
+      - name: team_id
+        description: "Clé primaire technique MD5 de la sélection."
+        data_tests:
+          - unique
+          - not_null
+      - name: official_team_name
+        description: "Nom officiel actuel."
+        data_tests:
+          - unique
+          - not_null
+      - name: former_team_names
+        description: "Liste concaténée des anciens noms historiques."
+      - name: former_names_count
+        description: "Nombre d'anciens noms rattachés."
+      - name: earliest_former_start_date
+        description: "Date de début la plus ancienne dans former_names."
+      - name: latest_former_end_date
+        description: "Date de fin la plus récente dans former_names."
+      - name: confederation
+        description: "Colonne préparée (NULL en couche intermediate)."
+      - name: continent
+        description: "Colonne préparée (NULL en couche intermediate)."
+
+  - name: int_locations_prepared
+    description: "Lieux distincts (city, raw_country, is_neutral) avec pays normalisé via former_names."
+    columns:
+      - name: location_id
+        description: "Clé primaire technique MD5 du lieu."
+        data_tests:
+          - unique
+          - not_null
+      - name: city
+        description: "Ville hôte."
+        data_tests:
+          - not_null
+      - name: raw_country
+        description: "Pays brut tel que stocké dans results.csv."
+        data_tests:
+          - not_null
+      - name: normalized_country
+        description: "Pays normalisé vers le nom actuel via former_names."
+        data_tests:
+          - not_null
+      - name: is_former_country_name
+        description: "TRUE si raw_country correspondait à un ancien nom historique."
+      - name: is_neutral
+        description: "Indicateur booléen de terrain neutre."
+        data_tests:
+          - not_null

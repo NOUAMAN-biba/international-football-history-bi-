@@ -1,0 +1,34 @@
+version: 2
+
+seeds:
+  - name: former_names
+    description: "Référentiel statique Kaggle des anciens noms de sélections nationales (36 lignes)."
+    columns:
+      - name: current
+        description: "Nom actuel de la sélection."
+      - name: former
+        description: "Ancien nom historique."
+      - name: start_date
+        description: "Date de début d'usage de l'ancien nom."
+      - name: end_date
+        description: "Date de fin d'usage de l'ancien nom."
+
+  - name: team_confederations
+    description: >
+      Table de correspondance préparée pour l'enrichissement externe des 337 équipes (confederation, continent).
+      Aucune correspondance n'a été fabriquée : les colonnes confederation et continent sont volontairement vides (NULL)
+      en attente de complétion à partir de sources documentées (ex. membres officiels FIFA / confédérations ou Wikidata CC0 / Natural Earth Public Domain).
+    columns:
+      - name: official_team_name
+        description: "Nom officiel de l'équipe correspondant à int_teams_prepared.official_team_name."
+        data_tests:
+          - unique
+          - not_null
+      - name: confederation
+        description: "Confédération FIFA (UEFA, CONMEBOL, CAF, AFC, CONCACAF, OFC ou Non-FIFA) — à compléter."
+      - name: continent
+        description: "Continent géographique — à compléter."
+      - name: source_ref
+        description: "Référence de la source externe utilisée pour cette ligne (ex. FIFA.com, Wikidata)."
+      - name: license
+        description: "Licence de la source externe (ex. CC0, Public Domain)."

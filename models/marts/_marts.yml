@@ -1,0 +1,236 @@
+version: 2
+
+models:
+  - name: dim_date
+    description: >
+      Dimension calendrier des matchs internationaux (1872-2026), conforme au Livrable 2.
+      Granularité : 1 ligne par date de match distincte (16 535 dates). Hiérarchie : Jour -> Mois -> Année -> Décennie / Ère.
+    columns:
+      - name: date_id
+        description: "Clé primaire (PK) entière au format YYYYMMDD."
+        data_tests:
+          - unique
+          - not_null
+      - name: full_date
+        description: "Date complète du match (DATE)."
+        data_tests:
+          - unique
+          - not_null
+      - name: day
+        description: "Jour du mois (1 à 31)."
+        data_tests:
+          - not_null
+      - name: month
+        description: "Numéro du mois (1 à 12)."
+        data_tests:
+          - not_null
+      - name: month_name
+        description: "Nom complet du mois (en anglais selon STRFTIME DuckDB)."
+        data_tests:
+          - not_null
+      - name: year
+        description: "Année civile du match."
+        data_tests:
+          - not_null
+      - name: decade
+        description: "Décennie du match (ex. 1870, 1990, 2020)."
+        data_tests:
+          - not_null
+      - name: era
+        description: "Ère historique du football international (6 périodes de 1872 à aujourd'hui, utilisée pour KPI 04)."
+        data_tests:
+          - not_null
+
+  - name: dim_team
+    description: >
+      Dimension des sélections nationales (337 équipes), conforme au Livrable 2.
+      Utilisée en dimension à rôles multiples (role-playing) dans fct_matches : équipe à domicile (home_team_id),
+      équipe visiteuse (away_team_id) et vainqueur des tirs au but (shootout_winner_team_id).
+    columns:
+      - name: team_id
+        description: "Clé primaire (PK) technique MD5 de l'équipe."
+        data_tests:
+          - unique
+          - not_null
+      - name: official_team_name
+        description: "Nom officiel actuel de la sélection (unique)."
+        data_tests:
+          - unique
+          - not_null
+      - name: former_team_name
+        description: "Ancien(s) nom(s) historique(s) agrégé(s) depuis former_names (NULL si aucun changement historique)."
+      - name: confederation
+        description: "Confédération FIFA (UEFA, CONMEBOL, CAF, AFC, CONCACAF, OFC) — actuellement NULL tant que seeds/team_confederations.csv n'est pas complété."
+      - name: continent
+        description: "Continent géographique — actuellement NULL tant que seeds/team_confederations.csv n'est pas complété."
+
+  - name: dim_tournament
+    description: >
+      Dimension des compétitions internationales (225 tournois), conforme au Livrable 2.
+      Hiérarchie : Tournoi -> Catégorie (Amical, Mondial, Régional) -> Statut officiel.
+    columns:
+      - name: tournament_id
+        description: "Clé primaire (PK) technique MD5 du tournoi."
+        data_tests:
+          - unique
+          - not_null
+      - name: tournament_name
+        description: "Nom officiel de la compétition ou 'Friendly' pour les matchs amicaux."
+        data_tests:
+          - unique
+          - not_null
+      - name: tournament_type
+        description: "Catégorie de compétition : Amical, Mondial ou Régional."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['Amical', 'Mondial', 'Régional']
+      - name: is_official
+        description: "TRUE pour les compétitions officielles, FALSE pour 'Friendly' (KPI 03)."
+        data_tests:
+          - not_null
+
+  - name: dim_location
+    description: >
+      Dimension géographique des rencontres (3 166 combinaisons ville / pays normalisé / neutralité), conforme au Livrable 2.
+      Les anciens noms historiques du pays hôte (ex. Soviet Union, Zaïre) sont normalisés vers le nom actuel via former_names.
+    columns:
+      - name: location_id
+        description: "Clé primaire (PK) technique MD5 du triplet (city, raw_country, is_neutral)."
+        data_tests:
+          - unique
+          - not_null
+      - name: city
+        description: "Ville hôte du match."
+        data_tests:
+          - not_null
+      - name: country
+        description: "Pays hôte normalisé vers le nom actuel."
+        data_tests:
+          - not_null
+      - name: is_neutral
+        description: "Indicateur booléen de terrain neutre."
+        data_tests:
+          - not_null
+
+  - name: fct_matches
+    description: >
+      Table de faits centrale du schéma en étoile (Livrable 2).
+      Granularité stricte : 1 ligne = 1 match international disputé entre deux sélections nationales (49 945 lignes de 1872 à 2026).
+      Clé primaire : match_id. Clés étrangères : date_id (dim_date), home_team_id / away_team_id / shootout_winner_team_id (dim_team),
+      tournament_id (dim_tournament), location_id (dim_location).
+      Supporte les 8 KPIs du Livrable 2, y compris les compteurs de buts tardifs (+75') pré-agrégés avec couverture partielle tracée.
+    columns:
+      - name: match_id
+        description: "Clé primaire (PK) unique et déterministe du match : MD5(match_date|home_team|away_team|match_occurrence_num)."
+        data_tests:
+          - unique
+          - not_null
+      - name: date_id
+        description: "Clé étrangère (FK) vers dim_date.date_id."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_id
+      - name: home_team_id
+        description: "Clé étrangère (FK) vers dim_team.team_id pour le rôle équipe à domicile."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_team')
+                field: team_id
+      - name: away_team_id
+        description: "Clé étrangère (FK) vers dim_team.team_id pour le rôle équipe visiteuse."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_team')
+                field: team_id
+      - name: tournament_id
+        description: "Clé étrangère (FK) vers dim_tournament.tournament_id."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_tournament')
+                field: tournament_id
+      - name: location_id
+        description: "Clé étrangère (FK) vers dim_location.location_id."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_location')
+                field: location_id
+      - name: shootout_winner_team_id
+        description: "Clé étrangère nullable (FK) vers dim_team.team_id indiquant le vainqueur de la séance de tirs au but (KPI 05). NULL si pas de séance appariée."
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_team')
+                field: team_id
+      - name: home_score
+        description: "Nombre de buts marqués par l'équipe à domicile (hors tirs au but)."
+        data_tests:
+          - not_null
+      - name: away_score
+        description: "Nombre de buts marqués par l'équipe à l'extérieur (hors tirs au but)."
+        data_tests:
+          - not_null
+      - name: total_goals
+        description: "Total des buts du match : home_score + away_score (KPI 02)."
+        data_tests:
+          - not_null
+      - name: goal_differential
+        description: "Écart de buts du match : home_score - away_score (KPI 08)."
+        data_tests:
+          - not_null
+      - name: is_home_win
+        description: "TRUE si l'équipe à domicile a gagné le match (KPI 01, KPI 04)."
+        data_tests:
+          - not_null
+      - name: is_away_win
+        description: "TRUE si l'équipe visiteuse a gagné le match (KPI 04)."
+        data_tests:
+          - not_null
+      - name: is_draw
+        description: "TRUE si le score du match est nul (KPI 07)."
+        data_tests:
+          - not_null
+      - name: is_neutral
+        description: "TRUE si le match a lieu sur terrain neutre (filtre du dénominateur non neutre pour KPI 01)."
+        data_tests:
+          - not_null
+      - name: has_shootout
+        description: "TRUE si le match possède une séance de tirs au but appariée (KPI 05)."
+        data_tests:
+          - not_null
+      - name: is_goalscorers_documented
+        description: "TRUE si le match est couvert dans goalscorers.csv (15 540 matchs sur 49 945 ; trace la couverture partielle pour KPI 06)."
+        data_tests:
+          - not_null
+      - name: recorded_goals_count
+        description: "Nombre total de buts enregistrés dans goalscorers.csv pour ce match (0 si match nul 0-0 ou match non documenté)."
+        data_tests:
+          - not_null
+      - name: goals_with_known_minute_count
+        description: "Nombre de buts dont la minute est renseignée (dénominateur du KPI 06)."
+        data_tests:
+          - not_null
+      - name: late_goals_after_75_count
+        description: "Nombre de buts inscrits après la 75e minute (goal_minute > 75, numérateur du KPI 06)."
+        data_tests:
+          - not_null
+      - name: is_same_day_duplicate_pair
+        description: "Drapeau d'audit : TRUE pour les 2 matchs Tahiti vs New Caledonia disputés le même jour (1974-02-17)."
+        data_tests:
+          - not_null
+      - name: is_shootout_on_non_draw
+        description: "Drapeau d'audit : TRUE pour les 37 séances de tirs au but associées à un match non nul dans results.csv."
+        data_tests:
+          - not_null

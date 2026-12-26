@@ -1,0 +1,62 @@
+version: 2
+
+sources:
+  - name: raw
+    description: "Tables brutes importées dans le schéma raw de DuckDB depuis les fichiers CSV Kaggle (International Football Results)."
+    schema: raw
+    tables:
+      - name: raw_results
+        description: "Résultats bruts des matchs internationaux depuis 1872 (issu de results.csv, 49 945 lignes)."
+        columns:
+          - name: date
+            description: "Date du match international (DATE)."
+          - name: home_team
+            description: "Nom de l'équipe désignée à domicile."
+          - name: away_team
+            description: "Nom de l'équipe désignée à l'extérieur."
+          - name: home_score
+            description: "Buts marqués par l'équipe à domicile pendant le match (hors tirs au but)."
+          - name: away_score
+            description: "Buts marqués par l'équipe à l'extérieur pendant le match (hors tirs au but)."
+          - name: tournament
+            description: "Nom de la compétition (ou 'Friendly' pour les matchs amicaux)."
+          - name: city
+            description: "Ville où le match s'est déroulé."
+          - name: country
+            description: "Pays hôte où le match s'est déroulé (peut contenir d'anciens noms historiques)."
+          - name: neutral
+            description: "Booléen indiquant si le match s'est joué sur terrain neutre (TRUE/FALSE)."
+
+      - name: raw_goalscorers
+        description: "Détail brut des buts marqués sur les matchs documentés depuis 1916 (issu de goalscorers.csv, 47 914 lignes)."
+        columns:
+          - name: date
+            description: "Date du match correspondant (DATE)."
+          - name: home_team
+            description: "Équipe désignée à domicile du match."
+          - name: away_team
+            description: "Équipe désignée à l'extérieur du match."
+          - name: team
+            description: "Équipe créditée du but (équipe bénéficiaire, y compris lorsque own_goal est TRUE)."
+          - name: scorer
+            description: "Nom du buteur (contient la chaîne 'NA' lorsque le buteur est inconnu)."
+          - name: minute
+            description: "Minute du but en texte brut (VARCHAR car contient la chaîne 'NA' lorsque la minute est inconnue)."
+          - name: own_goal
+            description: "Booléen indiquant s'il s'agit d'un but contre son camp (TRUE/FALSE)."
+          - name: penalty
+            description: "Booléen indiquant si le but a été inscrit sur penalty (TRUE/FALSE)."
+
+      - name: raw_shootouts
+        description: "Résultats bruts des séances de tirs au but depuis 1967 (issu de shootouts.csv, 700 lignes)."
+        columns:
+          - name: date
+            description: "Date du match correspondant (DATE)."
+          - name: home_team
+            description: "Équipe désignée à domicile du match."
+          - name: away_team
+            description: "Équipe désignée à l'extérieur du match."
+          - name: winner
+            description: "Équipe ayant remporté la séance de tirs au but."
+          - name: first_shooter
+            description: "Équipe ayant tiré en premier lors de la séance (NULL lorsque non renseigné)."

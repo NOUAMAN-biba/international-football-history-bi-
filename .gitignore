@@ -1,0 +1,21 @@
+# Artefacts et logs dbt
+target/
+dbt_packages/
+logs/
+
+# Bases locales DuckDB (binaires régénérés via pipeline + dbt build)
+*.duckdb
+*.duckdb.wal
+*.duckdb.tmp
+
+# Environnements Python et variables locales
+.env
+.venv/
+venv/
+db_env/
+__pycache__/
+*.py[cod]
+
+# Fichiers système
+.DS_Store
+Thumbs.db

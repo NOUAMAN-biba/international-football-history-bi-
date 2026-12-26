@@ -1,0 +1,121 @@
+version: 2
+
+models:
+  - name: stg_results
+    description: "Matchs internationaux nettoyés et typés depuis raw.raw_results (1 ligne par match, sans suppression)."
+    columns:
+      - name: match_date
+        description: "Date du match (DATE)."
+        data_tests:
+          - not_null
+      - name: home_team
+        description: "Équipe désignée à domicile."
+        data_tests:
+          - not_null
+      - name: away_team
+        description: "Équipe désignée à l'extérieur."
+        data_tests:
+          - not_null
+      - name: home_score
+        description: "Score de l'équipe à domicile (INTEGER)."
+        data_tests:
+          - not_null
+      - name: away_score
+        description: "Score de l'équipe à l'extérieur (INTEGER)."
+        data_tests:
+          - not_null
+      - name: tournament_name
+        description: "Nom de la compétition."
+        data_tests:
+          - not_null
+      - name: city
+        description: "Ville du match."
+        data_tests:
+          - not_null
+      - name: country
+        description: "Pays hôte du match (tel que fourni dans la source brute)."
+        data_tests:
+          - not_null
+      - name: is_neutral
+        description: "Indicateur booléen de terrain neutre."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [true, false]
+                quote: false
+
+  - name: stg_goalscorers
+    description: "Buts nettoyés et typés depuis raw.raw_goalscorers ('NA' convertis en NULL pour scorer_name et goal_minute)."
+    columns:
+      - name: match_date
+        description: "Date du match."
+        data_tests:
+          - not_null
+      - name: home_team
+        description: "Équipe à domicile du match."
+        data_tests:
+          - not_null
+      - name: away_team
+        description: "Équipe à l'extérieur du match."
+        data_tests:
+          - not_null
+      - name: team_name
+        description: "Équipe créditée du but (équipe bénéficiaire, même en cas de but contre son camp)."
+        data_tests:
+          - not_null
+      - name: scorer_name
+        description: "Nom du buteur (NULL pour 44 lignes où la source contenait 'NA')."
+      - name: goal_minute
+        description: "Minute du but en entier (NULL pour 254 lignes où la source contenait 'NA')."
+      - name: is_own_goal
+        description: "Indicateur de but contre son camp."
+        data_tests:
+          - not_null
+      - name: is_penalty
+        description: "Indicateur de but sur penalty."
+        data_tests:
+          - not_null
+
+  - name: stg_shootouts
+    description: "Séances de tirs au but nettoyées et typées depuis raw.raw_shootouts."
+    columns:
+      - name: match_date
+        description: "Date de la séance."
+        data_tests:
+          - not_null
+      - name: home_team
+        description: "Équipe à domicile."
+        data_tests:
+          - not_null
+      - name: away_team
+        description: "Équipe à l'extérieur."
+        data_tests:
+          - not_null
+      - name: shootout_winner
+        description: "Vainqueur de la séance de tirs au but."
+        data_tests:
+          - not_null
+      - name: first_shooter
+        description: "Équipe ayant tiré en premier (NULL si non renseigné)."
+
+  - name: stg_former_names
+    description: "Référentiel des anciens noms de sélections nettoyé depuis la seed former_names."
+    columns:
+      - name: current_team_name
+        description: "Nom actuel utilisé dans les résultats."
+        data_tests:
+          - not_null
+      - name: former_team_name
+        description: "Ancien nom historique de la sélection."
+        data_tests:
+          - not_null
+          - unique
+      - name: start_date
+        description: "Date de début d'usage de l'ancien nom."
+        data_tests:
+          - not_null
+      - name: end_date
+        description: "Date de fin d'usage de l'ancien nom."
+        data_tests:
+          - not_null
