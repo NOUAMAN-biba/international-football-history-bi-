@@ -6,29 +6,66 @@ seeds:
     columns:
       - name: current
         description: "Nom actuel de la sélection."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('team_confederations')
+                field: official_team_name
       - name: former
         description: "Ancien nom historique."
+        data_tests:
+          - unique
+          - not_null
       - name: start_date
         description: "Date de début d'usage de l'ancien nom."
+        data_tests:
+          - not_null
       - name: end_date
         description: "Date de fin d'usage de l'ancien nom."
+        data_tests:
+          - not_null
 
   - name: team_confederations
     description: >
-      Table de correspondance préparée pour l'enrichissement externe des 337 équipes (confederation, continent).
-      Aucune correspondance n'a été fabriquée : les colonnes confederation et continent sont volontairement vides (NULL)
-      en attente de complétion à partir de sources documentées (ex. membres officiels FIFA / confédérations ou Wikidata CC0 / Natural Earth Public Domain).
+      Table de correspondance enrichie des 337 équipes (confederation, continent, source_ref, license).
+      241 équipes vérifiables sont enrichies (211 membres FIFA, 11 membres de confédérations hors FIFA, 19 entités officielles Non-FIFA).
+      96 équipes restent intentionnellement à NULL (9 entités historiques dissoutes et 87 sélections régionales, CONIFA, diasporas ou contestées),
+      sans aucune correspondance inventée.
     columns:
       - name: official_team_name
-        description: "Nom officiel de l'équipe correspondant à int_teams_prepared.official_team_name."
+        description: "Nom officiel de l'équipe correspondant à int_teams_prepared.official_team_name et dim_team.official_team_name."
         data_tests:
           - unique
           - not_null
       - name: confederation
-        description: "Confédération FIFA (UEFA, CONMEBOL, CAF, AFC, CONCACAF, OFC ou Non-FIFA) — à compléter."
+        description: "Confédération FIFA (AFC, CAF, CONCACAF, CONMEBOL, OFC, UEFA), Non-FIFA pour les États/territoires officiels non affiliés, ou NULL (96 équipes historiques/régionales non affiliées)."
+        data_tests:
+          - accepted_values:
+              config:
+                where: "confederation is not null"
+              arguments:
+                values: ['AFC', 'CAF', 'CONCACAF', 'CONMEBOL', 'OFC', 'UEFA', 'Non-FIFA']
       - name: continent
-        description: "Continent géographique — à compléter."
+        description: "Continent géographique selon Natural Earth 50m / UN M49 (Africa, Asia, Europe, North America, Oceania, South America) ou NULL pour les 96 équipes non enrichies."
+        data_tests:
+          - not_null:
+              config:
+                where: "confederation is not null"
+          - accepted_values:
+              config:
+                where: "continent is not null"
+              arguments:
+                values: ['Africa', 'Asia', 'Europe', 'North America', 'Oceania', 'South America']
       - name: source_ref
-        description: "Référence de la source externe utilisée pour cette ligne (ex. FIFA.com, Wikidata)."
+        description: "Référence vérifiable des sources externes (FIFA, confédérations, Wikipedia Non-FIFA, identifiant Wikidata Q-ID, Natural Earth 50m / UN M49)."
+        data_tests:
+          - not_null:
+              config:
+                where: "confederation is not null"
       - name: license
-        description: "Licence de la source externe (ex. CC0, Public Domain)."
+        description: "Licence ouverte des données externes utilisées (CC0 1.0 Wikidata, Public Domain Natural Earth / UN M49, CC BY-SA 4.0 Wikipedia le cas échéant)."
+        data_tests:
+          - not_null:
+              config:
+                where: "confederation is not null"

@@ -24,6 +24,10 @@ models:
         description: "Numéro du mois (1 à 12)."
         data_tests:
           - not_null
+          - accepted_values:
+              arguments:
+                values: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+                quote: false
       - name: month_name
         description: "Nom complet du mois (en anglais selon STRFTIME DuckDB)."
         data_tests:
@@ -40,12 +44,22 @@ models:
         description: "Ère historique du football international (6 périodes de 1872 à aujourd'hui, utilisée pour KPI 04)."
         data_tests:
           - not_null
+          - accepted_values:
+              arguments:
+                values:
+                  - '1872-1929 (Pionniers)'
+                  - '1930-1945 (Pré-1945)'
+                  - '1946-1969 (Après-guerre)'
+                  - '1970-1989 (Ère moderne)'
+                  - '1990-2009 (Mondialisation)'
+                  - '2010-présent (Ère contemporaine)'
 
   - name: dim_team
     description: >
       Dimension des sélections nationales (337 équipes), conforme au Livrable 2.
       Utilisée en dimension à rôles multiples (role-playing) dans fct_matches : équipe à domicile (home_team_id),
       équipe visiteuse (away_team_id) et vainqueur des tirs au but (shootout_winner_team_id).
+      Enrichie via seeds/team_confederations.csv pour 241 équipes vérifiables (96 équipes historiques ou non affiliées conservées à NULL).
     columns:
       - name: team_id
         description: "Clé primaire (PK) technique MD5 de l'équipe."
@@ -57,12 +71,31 @@ models:
         data_tests:
           - unique
           - not_null
+          - relationships:
+              arguments:
+                to: ref('team_confederations')
+                field: official_team_name
       - name: former_team_name
         description: "Ancien(s) nom(s) historique(s) agrégé(s) depuis former_names (NULL si aucun changement historique)."
       - name: confederation
-        description: "Confédération FIFA (UEFA, CONMEBOL, CAF, AFC, CONCACAF, OFC) — actuellement NULL tant que seeds/team_confederations.csv n'est pas complété."
+        description: "Confédération FIFA (AFC, CAF, CONCACAF, CONMEBOL, OFC, UEFA), Non-FIFA pour les entités officielles non affiliées, ou NULL pour les 96 équipes historiques/régionales."
+        data_tests:
+          - accepted_values:
+              config:
+                where: "confederation is not null"
+              arguments:
+                values: ['AFC', 'CAF', 'CONCACAF', 'CONMEBOL', 'OFC', 'UEFA', 'Non-FIFA']
       - name: continent
-        description: "Continent géographique — actuellement NULL tant que seeds/team_confederations.csv n'est pas complété."
+        description: "Continent géographique (Natural Earth 50m / UN M49) pour les 241 équipes enrichies, ou NULL pour les 96 équipes historiques/régionales."
+        data_tests:
+          - not_null:
+              config:
+                where: "confederation is not null"
+          - accepted_values:
+              config:
+                where: "continent is not null"
+              arguments:
+                values: ['Africa', 'Asia', 'Europe', 'North America', 'Oceania', 'South America']
 
   - name: dim_tournament
     description: >
@@ -90,6 +123,10 @@ models:
         description: "TRUE pour les compétitions officielles, FALSE pour 'Friendly' (KPI 03)."
         data_tests:
           - not_null
+          - accepted_values:
+              arguments:
+                values: [true, false]
+                quote: false
 
   - name: dim_location
     description: >
@@ -113,6 +150,10 @@ models:
         description: "Indicateur booléen de terrain neutre."
         data_tests:
           - not_null
+          - accepted_values:
+              arguments:
+                values: [true, false]
+                quote: false
 
   - name: fct_matches
     description: >
@@ -178,14 +219,17 @@ models:
         description: "Nombre de buts marqués par l'équipe à domicile (hors tirs au but)."
         data_tests:
           - not_null
+          - non_negative
       - name: away_score
         description: "Nombre de buts marqués par l'équipe à l'extérieur (hors tirs au but)."
         data_tests:
           - not_null
+          - non_negative
       - name: total_goals
         description: "Total des buts du match : home_score + away_score (KPI 02)."
         data_tests:
           - not_null
+          - non_negative
       - name: goal_differential
         description: "Écart de buts du match : home_score - away_score (KPI 08)."
         data_tests:
@@ -218,14 +262,17 @@ models:
         description: "Nombre total de buts enregistrés dans goalscorers.csv pour ce match (0 si match nul 0-0 ou match non documenté)."
         data_tests:
           - not_null
+          - non_negative
       - name: goals_with_known_minute_count
         description: "Nombre de buts dont la minute est renseignée (dénominateur du KPI 06)."
         data_tests:
           - not_null
+          - non_negative
       - name: late_goals_after_75_count
         description: "Nombre de buts inscrits après la 75e minute (goal_minute > 75, numérateur du KPI 06)."
         data_tests:
           - not_null
+          - non_negative
       - name: is_same_day_duplicate_pair
         description: "Drapeau d'audit : TRUE pour les 2 matchs Tahiti vs New Caledonia disputés le même jour (1974-02-17)."
         data_tests:
